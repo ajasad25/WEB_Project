@@ -2,12 +2,13 @@ const express = require('express');
 const app = express();
 const path = require('path');
 const bcrypt = require("bcrypt");
-const MongoClient = require("mongodb").MongoClient;
+const { MongoClient } = require('mongodb');
 const { addLoginUser, checkLoginCredentials } = require('./controllers/LoginController');
 const { addAdminUser, checkAdminLoginCredentials } = require('./controllers/AdminController');
 const { error } = require('console');
 
-let db;
+const adminClient = new MongoClient('mongodb://localhost:27017');
+const adminsCollection = adminClient.db('admins').collection('admins');
 
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }))
@@ -171,22 +172,16 @@ app.post("/admin_login", async (req, res) => {
     }
 });
 
-app.get('/api/admins', (req , resp) => {
-    db.collection('admins').find({}).toArray((err , client) => {
-        if(err) throw err
-        resp.send(client)
-    });
+app.get('/api/admins', async (req, res, next) => {
+    try {
+        const admins = await adminsCollection.find({}).toArray();
+        res.json(admins);
+    } catch (error) {
+        next(error);
+    }
 });
 
 const PORT = 3001;
 app.listen(PORT, () => {
     console.log(`Server is running on http://localhost:${PORT}`);
-    
-    MongoClient.connect('mongodb://localhost:27017', { useNewUrlParser: true, useUnifiedTopology: true }, (error, client) => {
-        if (error) {
-            throw error;
-        }
-        db = client.db('admins'); // Add the database name here, e.g., client.db('myDatabaseName')
-        console.log('Connected to MongoDB');
-    });
 });
